@@ -29,12 +29,14 @@ import {
 	Monitor,
 	MoreHorizontal,
 	Package,
+	Play,
 	Settings2,
 } from "@/components/app-icons";
 import { useOrchestratorV2Cached } from "../hooks/useOrchestratorMode";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { useMoveSession, useMoveTargets } from "../hooks/useMoveSession";
 import { useCanvasEnabled, useSessionCanvas } from "../hooks/useSessionCanvas";
+import { useSendToSessionWorker } from "../hooks/useSendToSessionWorker";
 import {
 	isChangedWorkspaceFile,
 	sessionWorkspaceFilesQueryOptions,
@@ -625,7 +627,7 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 				</>
 			) : null}
 
-			{botSessions ? null : <QuickTodosSection hostId={hostId} sessionId={session.id} />}
+			{botSessions ? null : <QuickTodosSection hostId={hostId} session={session} />}
 			{botSessions ? null : artifactsSection}
 
 			{/* Quick Inspector links */}
@@ -961,10 +963,12 @@ function QuickOverflowToggle({
  * Collapsible todo.md checklist: incomplete items first, completed items at the
  * bottom, optimistic checkbox toggle with rollback and error toast on failure.
  */
-function QuickTodosSection({ sessionId, hostId }: { sessionId: string; hostId?: string }) {
+function QuickTodosSection({ session, hostId }: { session: WorkspaceSession; hostId?: string }) {
+	const sessionId = session.id;
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	const showGlobalToast = useUiStore((state) => state.showGlobalToast);
+	const sendToWorker = useSendToSessionWorker(session, hostId);
 	const [open, setOpen] = useState(true);
 	const [expanded, setExpanded] = useState(false);
 	const queryKey = sessionTodoQueryKey(sessionId, hostId);
@@ -978,6 +982,24 @@ function QuickTodosSection({ sessionId, hostId }: { sessionId: string; hostId?: 
 			return res.data;
 		},
 		staleTime: 10_000,
+		refetchInterval: 5_000,
+		refetchIntervalInBackground: false,
+		refetchOnWindowFocus: true,
+	});
+	const continueMutation = useMutation({
+		mutationFn: async (item: SessionTodoResponse["items"][number]) => {
+			await sendToWorker(
+				t("quickDetails.todosContinueMessage", { text: item.text }),
+				t("quickDetails.todosContinueError"),
+			);
+			return item;
+		},
+		onSuccess: () => {
+			showGlobalToast(t("quickDetails.todosContinueSent"), undefined, "success");
+		},
+		onError: (error) => {
+			showGlobalToast(t("quickDetails.todosContinueError"), error instanceof Error ? error.message : undefined, "error");
+		},
 	});
 	const toggleMutation = useMutation({
 		mutationFn: async ({ line, done }: { line: number; done: boolean }) => {
@@ -1046,28 +1068,53 @@ function QuickTodosSection({ sessionId, hostId }: { sessionId: string; hostId?: 
 				{open ? (
 					<div className="flex flex-col gap-0.5 pb-1" data-testid="quick-details-todos-list">
 						{visibleItems.map((item) => (
-							<label
-								className="group flex w-full min-w-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1 text-sm hover:bg-interactive-hover"
+							<div
+								className="group flex w-full min-w-0 items-start gap-1 rounded-md px-2 py-1 text-sm hover:bg-interactive-hover"
 								data-done={item.done ? "true" : "false"}
 								data-testid="quick-details-todo-item"
 								key={item.line}
 							>
-								<Checkbox
-									checked={item.done}
-									className="mt-0.5"
-									onCheckedChange={(checked) => {
-										toggleMutation.mutate({ line: item.line, done: checked === true });
-									}}
-								/>
-								<span
-									className={cn(
-										"min-w-0 flex-1 break-words",
-										item.done ? "text-muted-foreground line-through" : "text-foreground",
-									)}
-								>
-									{item.text}
-								</span>
-							</label>
+								<label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
+									<Checkbox
+										checked={item.done}
+										className="mt-0.5"
+										onCheckedChange={(checked) => {
+											toggleMutation.mutate({ line: item.line, done: checked === true });
+										}}
+									/>
+									<span
+										className={cn(
+											"min-w-0 flex-1 break-words",
+											item.done ? "text-muted-foreground line-through" : "text-foreground",
+										)}
+									>
+										{item.text}
+									</span>
+								</label>
+								{!item.done ? (
+									<span className="mt-0.5 shrink-0 opacity-40 transition-opacity focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 sm:opacity-0">
+										<Tooltip>
+											<TooltipTrigger asChild>
+												<Button
+													aria-busy={continueMutation.isPending && continueMutation.variables?.line === item.line}
+													aria-label={t("quickDetails.todosContinue")}
+													data-testid="quick-details-todo-continue"
+													disabled={continueMutation.isPending}
+													onClick={() => {
+														continueMutation.mutate(item);
+													}}
+													size="icon-xs"
+													type="button"
+													variant="quiet"
+												>
+													<Play aria-hidden="true" className="size-icon-xs" />
+												</Button>
+											</TooltipTrigger>
+											<TooltipContent side="left">{t("quickDetails.todosContinue")}</TooltipContent>
+										</Tooltip>
+									</span>
+								) : null}
+							</div>
 						))}
 						{hiddenCount > 0 ? (
 							<QuickOverflowToggle

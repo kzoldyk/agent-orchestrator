@@ -1629,6 +1629,7 @@ describe("SessionQuickDetailsPanel todos checklist", () => {
 	beforeEach(() => {
 		getMock.mockReset();
 		patchMock.mockReset();
+		postMock.mockReset();
 		useUiStore.setState({ globalToast: null });
 	});
 
@@ -1739,6 +1740,53 @@ describe("SessionQuickDetailsPanel todos checklist", () => {
 		await waitFor(() => {
 			expect(screen.getByTestId("quick-details-todo-item")).toHaveAttribute("data-done", "false");
 			expect(useUiStore.getState().globalToast?.tone).toBe("error");
+		});
+	});
+
+	it("sends a continue message for incomplete todos without toggling the checkbox", async () => {
+		const session = makeSession();
+		const items = [
+			{ line: 1, text: "Finish auth check", done: false },
+			{ line: 2, text: "Already done", done: true },
+		];
+		postMock.mockResolvedValue({ data: { state: "accepted", turnId: "turn-1" } });
+
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		queryClient.setQueryData(sessionTodoQueryKey(session.id), { exists: true, path: "/repo/todo.md", items });
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<TooltipProvider>
+					<SessionQuickDetailsPanel
+						onOpenInspectorView={vi.fn()}
+						orchestrator={false}
+						session={session}
+						subagentsAvailable={false}
+					/>
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
+
+		const rows = screen.getAllByTestId("quick-details-todo-item");
+		expect(rows).toHaveLength(2);
+		expect(within(rows[1]!).queryByTestId("quick-details-todo-continue")).not.toBeInTheDocument();
+
+		const continueButton = within(rows[0]!).getByTestId("quick-details-todo-continue");
+		fireEvent.click(continueButton);
+
+		await waitFor(() => {
+			expect(postMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/conversation/messages", {
+				params: { path: { sessionId: session.id } },
+				body: {
+					text: "Continue working on this todo: Finish auth check",
+					clientMessageId: expect.any(String),
+				},
+			});
+		});
+		expect(patchMock).not.toHaveBeenCalled();
+		expect(rows[0]).toHaveAttribute("data-done", "false");
+		await waitFor(() => {
+			expect(useUiStore.getState().globalToast?.tone).toBe("success");
 		});
 	});
 });
