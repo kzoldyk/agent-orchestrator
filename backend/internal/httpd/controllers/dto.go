@@ -6692,3 +6692,23 @@ type TaskStatusResponse struct {
 	TurnID     string   `json:"turnId,omitempty"`
 	Harness    string   `json:"harness,omitempty"`
 }
+
+// SessionTodoItem is one checklist line parsed from a session or project todo.md.
+type SessionTodoItem struct {
+	Line int    `json:"line"`
+	Text string `json:"text"`
+	Done bool   `json:"done"`
+}
+
+// SessionTodoResponse is the parsed contents of a session or project todo.md.
+type SessionTodoResponse struct {
+	Exists bool              `json:"exists"`
+	Path   string            `json:"path"`
+	Items  []SessionTodoItem `json:"items"`
+}
+
+// UpdateSessionTodoRequest toggles one todo.md item by its 1-based line number.
+type UpdateSessionTodoRequest struct {
+	Line int  `json:"line"`
+	Done bool `json:"done"`
+}

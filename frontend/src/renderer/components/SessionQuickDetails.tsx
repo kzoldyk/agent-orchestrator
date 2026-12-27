@@ -1,6 +1,7 @@
 import { useWorkerLabels } from "./WorkerLabelContext";
 import { opensInMainView, type SessionOpenOptions } from "../lib/session-panel";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { components } from "../../api/schema";
 import { branchTopic, limitBoardPullRequests } from "@aoagents/product-ui";
 import { useReducedMotion } from "motion/react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
@@ -24,6 +25,7 @@ import {
 	GitPullRequestDraft,
 	Laptop,
 	List,
+	ListTodo,
 	Monitor,
 	MoreHorizontal,
 	Package,
@@ -47,7 +49,7 @@ import { useSessionScmSummary, type SessionPRSummary } from "../hooks/useSession
 import { useTitleMarquee } from "../hooks/useTitleMarquee";
 import { openPR as openPRInSession } from "../lib/pr-tabs";
 import { markCloudTried, useCloudTried } from "../lib/cloud-tried";
-import { labelForHost } from "../lib/host-clients";
+import { clientForSessionHost, labelForHost } from "../lib/host-clients";
 import { useShellMaybe } from "../lib/shell-context";
 import { LOCAL_HOST, sessionUiKey } from "../lib/hosts";
 import { moveKey, useMoveStore } from "../lib/move-runner";
@@ -86,6 +88,7 @@ import { QuickAccountRow } from "./SessionQuickAccount";
 import { INSPECTOR_SPRING_MS } from "./SessionInspectorRail";
 import { BOARD_ARTIFACT_EXPANDED_LIMIT, BOARD_ARTIFACT_LIMIT } from "./SessionsBoardAdapters";
 import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "./ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
@@ -117,6 +120,12 @@ export const prIcons: Record<PRState, { icon: typeof GitPullRequest; className: 
 const BOT_SESSION_LIMIT = 3;
 /** How many of a bot's routines its card lists before Show more. */
 const BOT_ROUTINE_LIMIT = 3;
+/** How many todo items are shown before Show more. */
+const TODO_LIMIT = 5;
+
+export type SessionTodoResponse = components["schemas"]["SessionTodoResponse"];
+
+export const sessionTodoQueryKey = (sessionId: string, hostId?: string) => ["session-todo", sessionId, hostId ?? LOCAL_HOST] as const;
 
 export type SessionQuickDetailsProps = {
 	connectorsRef?: (node: HTMLDivElement | null) => void;
@@ -616,6 +625,7 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 				</>
 			) : null}
 
+			{botSessions ? null : <QuickTodosSection hostId={hostId} sessionId={session.id} />}
 			{botSessions ? null : artifactsSection}
 
 			{/* Quick Inspector links */}
@@ -944,6 +954,133 @@ function QuickOverflowToggle({
 		>
 			{expanded ? t("shell.showLess") : moreLabel}
 		</Pressable>
+	);
+}
+
+/**
+ * Collapsible todo.md checklist: incomplete items first, completed items at the
+ * bottom, optimistic checkbox toggle with rollback and error toast on failure.
+ */
+function QuickTodosSection({ sessionId, hostId }: { sessionId: string; hostId?: string }) {
+	const { t } = useTranslation();
+	const queryClient = useQueryClient();
+	const showGlobalToast = useUiStore((state) => state.showGlobalToast);
+	const [open, setOpen] = useState(true);
+	const [expanded, setExpanded] = useState(false);
+	const queryKey = sessionTodoQueryKey(sessionId, hostId);
+	const { data } = useQuery({
+		queryKey,
+		queryFn: async () => {
+			const res = await clientForSessionHost(hostId).GET("/api/v1/sessions/{sessionId}/todo", {
+				params: { path: { sessionId } },
+			});
+			if (res.error || !res.data) throw new Error(res.error?.message || "Failed to load todos");
+			return res.data;
+		},
+		staleTime: 10_000,
+	});
+	const toggleMutation = useMutation({
+		mutationFn: async ({ line, done }: { line: number; done: boolean }) => {
+			const res = await clientForSessionHost(hostId).PATCH("/api/v1/sessions/{sessionId}/todo", {
+				params: { path: { sessionId } },
+				body: { line, done },
+			});
+			if (res.error || !res.data) throw new Error(res.error?.message || t("quickDetails.todosToggleError"));
+			return res.data;
+		},
+		onMutate: async ({ line, done }) => {
+			await queryClient.cancelQueries({ queryKey });
+			const previous = queryClient.getQueryData<SessionTodoResponse>(queryKey);
+			if (previous) {
+				queryClient.setQueryData<SessionTodoResponse>(queryKey, {
+					...previous,
+					items: previous.items.map((item) => (item.line === line ? { ...item, done } : item)),
+				});
+			}
+			return { previous };
+		},
+		onError: (error, _variables, context) => {
+			if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
+			showGlobalToast(t("quickDetails.todosToggleError"), error instanceof Error ? error.message : undefined, "error");
+		},
+		onSuccess: (next) => {
+			queryClient.setQueryData(queryKey, next);
+		},
+	});
+
+	const items = data?.exists ? data.items : [];
+	const sortedItems = useMemo(
+		() => [...items.filter((item) => !item.done), ...items.filter((item) => item.done)],
+		[items],
+	);
+	if (sortedItems.length === 0) return null;
+
+	const doneCount = items.reduce((count, item) => count + (item.done ? 1 : 0), 0);
+	const hiddenCount = Math.max(0, sortedItems.length - TODO_LIMIT);
+	const visibleItems = expanded || hiddenCount === 0 ? sortedItems : sortedItems.slice(0, TODO_LIMIT);
+	const Chevron = open ? ChevronDown : ChevronRight;
+
+	return (
+		<>
+			<div className="mx-2 my-1.5 border-t border-border" data-quick-details-divider="" />
+			<div className="flex flex-col gap-0.5" data-testid="quick-details-todos-section">
+				<Pressable
+					aria-expanded={open}
+					className="group flex w-full min-w-0 items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-interactive-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+					data-quick-details-row=""
+					data-testid="quick-details-todos-toggle"
+					onClick={() => setOpen((current) => !current)}
+					type="button"
+				>
+					<span className="flex min-w-0 items-center gap-2">
+						<ListTodo aria-hidden="true" className="size-icon-sm shrink-0 text-muted-foreground group-hover:text-foreground" />
+						<span className="truncate font-medium">{t("quickDetails.todos")}</span>
+					</span>
+					<span className="flex shrink-0 items-center gap-1.5">
+						<span className="font-mono text-xs tabular-nums text-passive group-hover:text-muted-foreground" data-testid="quick-details-todos-count">
+							{doneCount}/{items.length}
+						</span>
+						<Chevron aria-hidden="true" className="size-icon-sm text-passive group-hover:text-muted-foreground" />
+					</span>
+				</Pressable>
+				{open ? (
+					<div className="flex flex-col gap-0.5 pb-1" data-testid="quick-details-todos-list">
+						{visibleItems.map((item) => (
+							<label
+								className="group flex w-full min-w-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1 text-sm hover:bg-interactive-hover"
+								data-done={item.done ? "true" : "false"}
+								data-testid="quick-details-todo-item"
+								key={item.line}
+							>
+								<Checkbox
+									checked={item.done}
+									className="mt-0.5"
+									onCheckedChange={(checked) => {
+										toggleMutation.mutate({ line: item.line, done: checked === true });
+									}}
+								/>
+								<span
+									className={cn(
+										"min-w-0 flex-1 break-words",
+										item.done ? "text-muted-foreground line-through" : "text-foreground",
+									)}
+								>
+									{item.text}
+								</span>
+							</label>
+						))}
+						{hiddenCount > 0 ? (
+							<QuickOverflowToggle
+								expanded={expanded}
+								moreLabel={t("quickDetails.todosShowMore", { count: hiddenCount })}
+								onToggle={() => setExpanded((current) => !current)}
+								testId="quick-details-todos-overflow-toggle"
+							/>
+						) : null}
+					</div>
+				) : null}
+			</div>
+		</>
 	);
 }
 

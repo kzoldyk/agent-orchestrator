@@ -19,6 +19,7 @@ import {
 	SessionQuickDetailsPanel,
 	quickChecksRingArcs,
 	SessionQuickDetailsTrigger,
+	sessionTodoQueryKey,
 } from "./SessionQuickDetails";
 import { TooltipProvider } from "./ui/tooltip";
 
@@ -61,10 +62,11 @@ vi.mock("../lib/bridge", () => ({
 
 const postMock = vi.fn();
 const getMock = vi.fn();
+const patchMock = vi.fn();
 
 vi.mock("../lib/host-clients", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../lib/host-clients")>()),
-	clientForSessionHost: () => ({ GET: (...args: unknown[]) => getMock(...args), POST: (...args: unknown[]) => postMock(...args) }),
+	clientForSessionHost: () => ({ GET: (...args: unknown[]) => getMock(...args), POST: (...args: unknown[]) => postMock(...args), PATCH: (...args: unknown[]) => patchMock(...args) }),
 }));
 
 vi.mock("../hooks/useCloudCp", () => ({
@@ -1620,5 +1622,123 @@ describe("SessionQuickDetailsFloatingPanel and SessionQuickDetailsTrigger", () =
 		expect(card).toHaveAttribute("data-state", "collapsed");
 		expect(card).toHaveAttribute("data-motion", "animated");
 		expect(card).toHaveAttribute("data-transition", "slide");
+	});
+});
+
+describe("SessionQuickDetailsPanel todos checklist", () => {
+	beforeEach(() => {
+		getMock.mockReset();
+		patchMock.mockReset();
+		useUiStore.setState({ globalToast: null });
+	});
+
+	it("hides the todos section when todo.md is missing or empty", () => {
+		const session = makeSession();
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		queryClient.setQueryData(sessionTodoQueryKey(session.id), { exists: false, path: "", items: [] });
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<TooltipProvider>
+					<SessionQuickDetailsPanel
+						onOpenInspectorView={vi.fn()}
+						orchestrator={false}
+						session={session}
+						subagentsAvailable={false}
+					/>
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
+
+		expect(screen.queryByTestId("quick-details-todos-section")).not.toBeInTheDocument();
+	});
+
+	it("sorts incomplete items first, supports show more/less and collapse, and toggles optimistically", async () => {
+		const session = makeSession();
+		const items = [
+			{ line: 1, text: "Done first", done: true },
+			{ line: 2, text: "Open 1", done: false },
+			{ line: 3, text: "Open 2", done: false },
+			{ line: 4, text: "Open 3", done: false },
+			{ line: 5, text: "Open 4", done: false },
+			{ line: 6, text: "Open 5", done: false },
+		];
+		patchMock.mockResolvedValue({
+			data: {
+				exists: true,
+				path: "/repo/todo.md",
+				items: items.map((item) => (item.line === 2 ? { ...item, done: true } : item)),
+			},
+		});
+
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		queryClient.setQueryData(sessionTodoQueryKey(session.id), { exists: true, path: "/repo/todo.md", items });
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<TooltipProvider>
+					<SessionQuickDetailsPanel
+						onOpenInspectorView={vi.fn()}
+						orchestrator={false}
+						session={session}
+						subagentsAvailable={false}
+					/>
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
+
+		expect(screen.getByTestId("quick-details-todos-count")).toHaveTextContent("1/6");
+		expect(screen.getAllByTestId("quick-details-todo-item")).toHaveLength(5);
+		expect(screen.getAllByTestId("quick-details-todo-item")[0]).toHaveTextContent("Open 1");
+
+		fireEvent.click(screen.getByTestId("quick-details-todos-overflow-toggle"));
+		expect(screen.getAllByTestId("quick-details-todo-item")).toHaveLength(6);
+		expect(screen.getAllByTestId("quick-details-todo-item")[5]).toHaveTextContent("Done first");
+		expect(screen.getAllByTestId("quick-details-todo-item")[5]).toHaveAttribute("data-done", "true");
+
+		fireEvent.click(within(screen.getAllByTestId("quick-details-todo-item")[0]).getByRole("checkbox"));
+		await waitFor(() => {
+			expect(patchMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/todo", {
+				params: { path: { sessionId: session.id } },
+				body: { line: 2, done: true },
+			});
+		});
+		await waitFor(() => {
+			expect(screen.getByTestId("quick-details-todos-count")).toHaveTextContent("2/6");
+		});
+		expect(screen.getAllByTestId("quick-details-todo-item")[0]).toHaveTextContent("Open 2");
+
+		fireEvent.click(screen.getByTestId("quick-details-todos-toggle"));
+		expect(screen.queryByTestId("quick-details-todos-list")).not.toBeInTheDocument();
+		fireEvent.click(screen.getByTestId("quick-details-todos-toggle"));
+		expect(screen.getByTestId("quick-details-todos-list")).toBeInTheDocument();
+	});
+
+	it("rolls back optimistic toggle and shows an error toast on failure", async () => {
+		const session = makeSession();
+		const items = [{ line: 1, text: "Open task", done: false }];
+		patchMock.mockResolvedValue({ error: { message: "disk read-only" } });
+
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		queryClient.setQueryData(sessionTodoQueryKey(session.id), { exists: true, path: "/repo/todo.md", items });
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<TooltipProvider>
+					<SessionQuickDetailsPanel
+						onOpenInspectorView={vi.fn()}
+						orchestrator={false}
+						session={session}
+						subagentsAvailable={false}
+					/>
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
+
+		fireEvent.click(within(screen.getByTestId("quick-details-todo-item")).getByRole("checkbox"));
+		await waitFor(() => {
+			expect(screen.getByTestId("quick-details-todo-item")).toHaveAttribute("data-done", "false");
+			expect(useUiStore.getState().globalToast?.tone).toBe("error");
+		});
 	});
 });

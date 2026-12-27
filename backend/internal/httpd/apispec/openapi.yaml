@@ -21373,6 +21373,95 @@ paths:
         done
       tags:
       - conversations
+  /api/v1/sessions/{sessionId}/todo:
+    get:
+      operationId: getSessionTodo
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionTodoResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Read checklist items from the session workspace or project todo.md
+      tags:
+      - sessions
+    patch:
+      operationId: updateSessionTodo
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSessionTodoRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionTodoResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Toggle a checklist item in the session workspace or project todo.md
+      tags:
+      - sessions
   /api/v1/sessions/{sessionId}/transfer:
     get:
       operationId: getSessionTransferState
@@ -39831,6 +39920,34 @@ components:
       - startedAt
       - failed
       type: object
+    SessionTodoItem:
+      properties:
+        done:
+          type: boolean
+        line:
+          type: integer
+        text:
+          type: string
+      required:
+      - line
+      - text
+      - done
+      type: object
+    SessionTodoResponse:
+      properties:
+        exists:
+          type: boolean
+        items:
+          items:
+            $ref: '#/components/schemas/SessionTodoItem'
+          type: array
+        path:
+          type: string
+      required:
+      - exists
+      - path
+      - items
+      type: object
     SessionTransfer:
       properties:
         archive:
@@ -42561,6 +42678,16 @@ components:
           - integer
       required:
       - days
+      type: object
+    UpdateSessionTodoRequest:
+      properties:
+        done:
+          type: boolean
+        line:
+          type: integer
+      required:
+      - line
+      - done
       type: object
     UpdateShellTerminalRequest:
       properties:
