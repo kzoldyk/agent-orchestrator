@@ -19,6 +19,8 @@ import (
 // yet exist (tracker/SCM per-project config) are intentionally absent and land in
 // focused follow-up PRs alongside the code that reads them.
 type ProjectConfig struct {
+	WorkflowRoles   []WorkflowRole   `json:"workflowRoles,omitempty"`
+	WorkflowPresets []WorkflowPreset `json:"workflowPresets,omitempty"`
 	// CanonicalRepoURL explicitly trusts one upstream repository for PR claims.
 	// Numeric PR references use this repository when set; checkout/push stays on origin.
 	CanonicalRepoURL string `json:"canonicalRepoURL,omitempty"`
@@ -141,6 +143,28 @@ type ProjectConfig struct {
 	// Digest and Retention tune what a V2 orchestrator's wake outcomes reach the user and how long reports are kept.
 	Digest    DigestConfig    `json:"digest,omitzero"`
 	Retention RetentionConfig `json:"retention,omitzero"`
+}
+
+type WorkflowRole struct {
+	ID           string       `json:"id"`
+	Name         string       `json:"name"`
+	Instructions string       `json:"instructions"`
+	Harness      AgentHarness `json:"harness,omitempty"`
+	Model        string       `json:"model,omitempty"`
+}
+
+type WorkflowStep struct {
+	RoleID  string       `json:"roleId"`
+	Harness AgentHarness `json:"harness,omitempty"`
+	Model   string       `json:"model,omitempty"`
+}
+
+type WorkflowPreset struct {
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Steps     []WorkflowStep `json:"steps"`
+	LoopNote  string         `json:"loopNote,omitempty"`
+	FinalStep string         `json:"finalStep,omitempty"`
 }
 
 // SilentWorkersMode is what Orchestrator V2 does when a worker's turn ends mid-task without a report.
@@ -321,6 +345,31 @@ func (c ProjectConfig) IsZero() bool {
 // Validate rejects values outside the typed vocabulary so a bad config is
 // refused when it is set (CLI/API) rather than surfacing at spawn.
 func (c ProjectConfig) Validate() error {
+	roles := make(map[string]bool, len(c.WorkflowRoles))
+	for _, role := range c.WorkflowRoles {
+		if strings.TrimSpace(role.ID) == "" || strings.HasPrefix(role.ID, "builtin:") || strings.TrimSpace(role.Name) == "" || strings.TrimSpace(role.Instructions) == "" || roles[role.ID] {
+			return errors.Errorf("workflowRoles: each role needs a unique ID, name and instructions")
+		}
+		if role.Harness != "" && !role.Harness.IsKnown() {
+			return errors.Errorf("workflowRoles: unknown harness %q", role.Harness)
+		}
+		roles[role.ID] = true
+	}
+	presets := make(map[string]bool, len(c.WorkflowPresets))
+	for _, preset := range c.WorkflowPresets {
+		if strings.TrimSpace(preset.ID) == "" || strings.TrimSpace(preset.Name) == "" || len(preset.Steps) == 0 || presets[preset.ID] {
+			return errors.Errorf("workflowPresets: each preset needs a unique ID, name and steps")
+		}
+		presets[preset.ID] = true
+		for _, step := range preset.Steps {
+			if !roles[step.RoleID] && !strings.HasPrefix(step.RoleID, "builtin:") {
+				return errors.Errorf("workflowPresets: unknown role %q", step.RoleID)
+			}
+			if step.Harness != "" && !step.Harness.IsKnown() {
+				return errors.Errorf("workflowPresets: unknown harness %q", step.Harness)
+			}
+		}
+	}
 	if c.CanonicalRepoURL != "" {
 		if err := c.ValidateCanonicalRepository(c.CanonicalRepoURL); err != nil {
 			return err

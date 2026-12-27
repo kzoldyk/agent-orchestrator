@@ -383,6 +383,7 @@ export type KanbanColumnView = {
 	dotGlow: boolean;
 	titleClassName: string;
 	dotClassName: string;
+	borderClassName: string;
 };
 
 type KanbanColumnBase = Omit<KanbanColumnView, "label"> & {
@@ -398,6 +399,7 @@ const kanbanColumnBases: Record<KanbanColumn, KanbanColumnBase> = {
 		dotGlow: true,
 		titleClassName: "text-status-working",
 		dotClassName: "bg-status-working",
+		borderClassName: "border-status-working",
 	},
 	validating: {
 		column: "validating",
@@ -407,6 +409,7 @@ const kanbanColumnBases: Record<KanbanColumn, KanbanColumnBase> = {
 		dotGlow: false,
 		titleClassName: "text-status-validating",
 		dotClassName: "bg-status-validating",
+		borderClassName: "border-status-validating",
 	},
 	needs_review: {
 		column: "needs_review",
@@ -416,6 +419,7 @@ const kanbanColumnBases: Record<KanbanColumn, KanbanColumnBase> = {
 		dotGlow: false,
 		titleClassName: "text-status-in-review",
 		dotClassName: "bg-status-in-review",
+		borderClassName: "border-status-in-review",
 	},
 	ready: {
 		column: "ready",
@@ -425,6 +429,7 @@ const kanbanColumnBases: Record<KanbanColumn, KanbanColumnBase> = {
 		dotGlow: true,
 		titleClassName: "text-status-ready",
 		dotClassName: "bg-status-ready",
+		borderClassName: "border-status-ready",
 	},
 	archive: {
 		column: "archive",
@@ -434,6 +439,7 @@ const kanbanColumnBases: Record<KanbanColumn, KanbanColumnBase> = {
 		dotGlow: false,
 		titleClassName: "text-status-terminated-foreground",
 		dotClassName: "bg-status-terminated",
+		borderClassName: "border-status-terminated",
 	},
 };
 

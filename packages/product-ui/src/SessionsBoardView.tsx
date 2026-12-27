@@ -304,6 +304,9 @@ export function SessionCardView({
 	const needsAttention = boardSessionNeedsAttention(session);
 	const needsAttentionChip = needsAttention;
 	const column = getKanbanColumnView(toKanbanColumn(session.kanbanColumn, session.status), translate);
+	const isIdle = session.statusReadiness === "unavailable" ||
+		session.displayStatus === "Idle" || session.displayStatus === "No signal" ||
+		["idle", "no_signal", "exited", "terminated", "unknown"].includes(session.status);
 	const statusClassName =
 		session.displayStatus === "Closed without merge"
 			? "text-status-exited"
@@ -456,6 +459,7 @@ export function SessionCardView({
 						"relative w-full rounded-lg bg-popover text-left"
 					: "group relative w-full rounded-lg border border-border text-left transition-[background-color,box-shadow,transform] duration-fast ease-out",
 				!still && ((session.plainSurface ? undefined : badge.cardClassName) ?? "border-border bg-surface"),
+				!still && !needsAttention && (isIdle ? "border-border/50" : column.borderClassName),
 				interactive &&
 					"hover:bg-interactive-hover focus-within:bg-interactive-hover active:scale-[0.99] has-[button:active]:scale-100 has-[a:active]:scale-100",
 				needsAttention &&
