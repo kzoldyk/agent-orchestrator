@@ -135,7 +135,9 @@ export function BoardSessionCardAdapter({
 	onOpenArtifacts,
 	onShare,
 	onTerminate,
+	scopeLabel,
 	session,
+	sessionKey,
 }: {
 	backgroundTasks?: ReactNode;
 	/** Live reading of the session's process tree, for the card's resource chip. */
@@ -149,7 +151,9 @@ export function BoardSessionCardAdapter({
 	/** Opens the share dialog for this session; set only where this person can share it. */
 	onShare?: () => void;
 	onTerminate?: (choice: SessionArchiveChoice) => void;
+	scopeLabel?: string;
 	session: WorkspaceSession;
+	sessionKey?: string;
 	/** The people in this session when it is shared. */
 	participants?: readonly SessionPerson[];
 	/** The signed-in cloud user, to tell their own work from someone else's. */
@@ -167,7 +171,9 @@ export function BoardSessionCardAdapter({
 			onOpenArtifacts={onOpenArtifacts}
 			onShare={onShare}
 			onTerminate={onTerminate}
+			scopeLabel={scopeLabel}
 			session={session}
+			sessionKey={sessionKey}
 		/>
 	);
 }
@@ -263,7 +269,9 @@ function DesktopSessionCard({
 	onOpenPR,
 	onShare,
 	onTerminate,
+	scopeLabel,
 	session,
+	sessionKey,
 	still = false,
 }: {
 	action?: ReactNode;
@@ -282,7 +290,9 @@ function DesktopSessionCard({
 	onOpenPR?: (url: string, section?: PRTabSection) => void;
 	onShare?: () => void;
 	onTerminate?: (choice: SessionArchiveChoice) => void;
+	scopeLabel?: string;
 	session: WorkspaceSession;
+	sessionKey?: string;
 	participants?: readonly SessionPerson[];
 	me?: string;
 	still?: boolean;
@@ -438,12 +448,20 @@ function DesktopSessionCard({
 				url: prBrowserUrl(pr),
 			}))}
 			renderAvatar={(provider) => <AgentAvatar provider={provider} />}
-			tag={session.cloud?.requestedBy ? <SessionOwnerTag session={session} /> : undefined}
+			tag={
+				scopeLabel || session.cloud?.requestedBy ? (
+					<span className="flex min-w-0 items-center gap-1.5">
+						{scopeLabel ? <span className="truncate font-sans text-caption text-muted-foreground" data-testid="board-card-scope">{scopeLabel}</span> : null}
+						{session.cloud?.requestedBy ? <SessionOwnerTag session={session} /> : null}
+					</span>
+				) : undefined
+			}
 			session={
 				hideTerminatedStatus
 					? hideTerminatedCardStatus(toBoardSessionPresentation(session, issue))
 					: withSharedWorkStatus(toBoardSessionPresentation(session, issue), participants, me, t)
 			}
+			sessionKey={sessionKey}
 			still={still}
 			translate={translate}
 		/>
