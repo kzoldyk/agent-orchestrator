@@ -268,7 +268,7 @@ describe("SessionsBoardView", () => {
 		);
 
 		const card = screen.getByTestId("board-session-card");
-		expect(card).toHaveClass("border", "border-border", "bg-surface");
+		expect(card).toHaveClass("border", "border-border/50", "bg-surface");
 		expect(card).toHaveClass("rounded-lg");
 		expect(card).not.toHaveClass("animate-attention-card-pulse", "border-status-needs-you");
 	});

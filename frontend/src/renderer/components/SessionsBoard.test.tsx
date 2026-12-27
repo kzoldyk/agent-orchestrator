@@ -1953,7 +1953,7 @@ describe("SessionsBoard", () => {
 		const ordinaryCard = screen
 			.getByText("idle worker")
 			.closest('[data-testid="board-session-card"]');
-		expect(ordinaryCard).toHaveClass("border-border", "bg-surface");
+		expect(ordinaryCard).toHaveClass("border-border/50", "bg-surface");
 		expect(ordinaryCard).not.toHaveClass("animate-attention-card-pulse");
 	});
 
