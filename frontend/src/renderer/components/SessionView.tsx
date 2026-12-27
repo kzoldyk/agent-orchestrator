@@ -95,6 +95,7 @@ import type { FileOpenOptions, FileViewMode } from "./FileContentPane";
 import { SessionChatSurface } from "./chat/SessionChatSurface";
 import { openingStartFor } from "./chat/LaunchSettingsBar";
 import { OrchestratorBotEra } from "./bots/OrchestratorBotEra";
+import { WorkflowLaunchDialog } from "./bots/WorkflowLaunchDialog";
 import { orchestratorChatItems } from "../lib/bot-chat";
 import { CHAT_EVENTS_SAFETY_POLL_MS, CloudSessionChatSurface } from "./chat/CloudSessionChatSurface";
 import { useCloudOpening } from "../lib/cloud-opening";
@@ -2200,6 +2201,10 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		);
 	}, [cloudReviewIsRunning, cloudReviewerHandleId, cloudReviewerHarness, cloudReviewerTrigger, session?.cloud, sessionId]);
 	const isOrchestrator = session ? isOrchestratorSession(session) : false;
+	const workflowProjectId =
+		isOrchestrator && !cloudOrgId && !session?.cloud && sessionWorkspaceKind !== "cloud" && !sessionWorkspace?.shared && !sessionWorkspace?.standaloneAgent
+			? (session?.workspaceId || projectId || undefined)
+			: undefined;
 	const workerLabels = hostId ? Boolean(remoteSessionProject?.workerLabels) : isWorkerTarget(session ?? undefined, workspaces);
 	const hasInspector = Boolean(session);
 	const sizing = useMemo(() => inspectorSizing(inspectorView), [inspectorView]);
@@ -3933,8 +3938,10 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const navigate = useNavigate();
 	const terminateSession = useTerminateSession();
 	const [quickDetailsArchiveOpen, setQuickDetailsArchiveOpen] = useState(false);
+	const [workflowOpen, setWorkflowOpen] = useState(false);
 	useEffect(() => {
 		setQuickDetailsArchiveOpen(false);
+		setWorkflowOpen(false);
 	}, [uiSessionId]);
 
 	const [canDockQuickDetails, setCanDockQuickDetails] = useState(() =>
@@ -4869,6 +4876,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				) : null}
 			</div>
 			<PageTopbarTrailingAction>
+				{workflowProjectId && sessionId ? <Button variant="secondary" size="sm" onClick={() => setWorkflowOpen(true)}>{t("workflow.open")}</Button> : null}
 				{quickDetailsOffered ? (
 					<QuickDetailsTriggerSlot
 						uiSessionId={uiSessionId}
@@ -4890,6 +4898,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 					/>
 				) : null}
 			</PageTopbarTrailingAction>
+			{workflowProjectId && sessionId ? <WorkflowLaunchDialog open={workflowOpen} onOpenChange={setWorkflowOpen} projectId={workflowProjectId} hostId={hostId} sessionId={sessionId} /> : null}
 			{interfaceUi.cloudLoader
 				? <CloudInterfaceSwitchLoader target={interfaceUi.target} agent={interfaceUi.agentSwitchTo} />
 				: showLifecycleLoader || showCompletedLoader
