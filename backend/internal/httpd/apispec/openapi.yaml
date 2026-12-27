@@ -36525,6 +36525,14 @@ components:
           $ref: '#/components/schemas/RoleOverride'
         workersRequestReview:
           type: boolean
+        workflowPresets:
+          items:
+            $ref: '#/components/schemas/WorkflowPreset'
+          type: array
+        workflowRoles:
+          items:
+            $ref: '#/components/schemas/WorkflowRole'
+          type: array
       type: object
     ProjectGetResponse:
       properties:
@@ -43064,6 +43072,53 @@ components:
           $ref: '#/components/schemas/WirelessPairing'
       required:
       - pairing
+      type: object
+    WorkflowPreset:
+      properties:
+        finalStep:
+          type: string
+        id:
+          type: string
+        loopNote:
+          type: string
+        name:
+          type: string
+        steps:
+          items:
+            $ref: '#/components/schemas/WorkflowStep'
+          type: array
+      required:
+      - id
+      - name
+      - steps
+      type: object
+    WorkflowRole:
+      properties:
+        harness:
+          type: string
+        id:
+          type: string
+        instructions:
+          type: string
+        model:
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
+      - instructions
+      type: object
+    WorkflowStep:
+      properties:
+        harness:
+          type: string
+        model:
+          type: string
+        roleId:
+          type: string
+      required:
+      - roleId
       type: object
     WorkspaceBranchResponse:
       properties:

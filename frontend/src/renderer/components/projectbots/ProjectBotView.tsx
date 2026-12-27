@@ -226,6 +226,7 @@ function ProjectOrchestrator({ workspace, bot, target, hostLabel, homeId, noHome
 		<BotOpsProvider ops={ops}>
 			<BotChatSurface
 				key={view.id}
+				workflowProjectId={!target.cloudOrgId && !workspace.shared ? workspace.id : undefined}
 				bot={view}
 				hostId={target.hostId}
 				headerBadge={target.cloudOrgId ? (

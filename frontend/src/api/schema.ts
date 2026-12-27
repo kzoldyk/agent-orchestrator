@@ -12651,6 +12651,8 @@ export interface components {
             trackerIntake?: components["schemas"]["TrackerIntakeConfig"];
             worker?: components["schemas"]["RoleOverride"];
             workersRequestReview?: boolean;
+            workflowPresets?: components["schemas"]["WorkflowPreset"][];
+            workflowRoles?: components["schemas"]["WorkflowRole"][];
         };
         ProjectGetResponse: {
             project: components["schemas"]["ProjectOrDegraded"];
@@ -15235,6 +15237,25 @@ export interface components {
         };
         WirelessPairingResponse: {
             pairing: components["schemas"]["WirelessPairing"];
+        };
+        WorkflowPreset: {
+            finalStep?: string;
+            id: string;
+            loopNote?: string;
+            name: string;
+            steps: components["schemas"]["WorkflowStep"][];
+        };
+        WorkflowRole: {
+            harness?: string;
+            id: string;
+            instructions: string;
+            model?: string;
+            name: string;
+        };
+        WorkflowStep: {
+            harness?: string;
+            model?: string;
+            roleId: string;
         };
         WorkspaceBranchResponse: {
             checkedOut: boolean;
