@@ -8,6 +8,8 @@ import { finalReply, isTaskTitleUpdate, isWorkerLead, needsYouNow, relayedVia, r
 export const CLOUD_PULL_REQUEST_SENDER = "GitHub";
 
 const asksUser = (reply: string) => /[?？][*_)\]"'”’`」』）】》〉»›]*$/.test(reply);
+const TRIVIAL_REPLY = /^(?:noted|ack(?:nowledged)?|ok(?:ay)?|got it|understood|done|logged|seen|recorded|no action needed|standing by|waiting|thanks|thank you)[.!。]*$/i;
+const isSubstantiveReply = (reply: string) => reply.length > 0 && !TRIVIAL_REPLY.test(reply);
 
 export type TurnStanding = "yours" | "replaced" | "failed" | "up" | "background";
 
@@ -34,10 +36,12 @@ export function turnStanding(items: readonly ConversationItem[], outcome: Outcom
 	const automation = lead.kind === "message" && lead.role === "user" ? automationOf(lead) : null;
 	const settled = state === "completed" || state === "recovered";
 	if (automation?.kind === "notice" && automation.notice === "orchestratorReplaced") return settled ? "replaced" : "up";
-	if (lead.kind !== "message" || !isWorkerLead(lead) || (isTaskTitleUpdate(lead) && !renamedTitle(items))) return "yours";
+	if (lead.kind !== "message" || !isWorkerLead(lead)) return "yours";
+	if (isTaskTitleUpdate(lead)) return renamedTitle(items) ? (settled ? "background" : "up") : "yours";
 	if (items.some((item) => item !== lead && item.kind === "message" && item.role === "user" && !isWorkerLead(item))) return "up";
 	if (turnUpdates(items, carried).some((update) => needsYouNow(index, update))) return "up";
-	if (asksUser(finalReply(items))) return "up";
+	const reply = finalReply(items);
+	if (asksUser(reply) || isSubstantiveReply(reply)) return "up";
 	if (plan?.steps.length && plan.steps.every((step) => step.status === "completed")) return "up";
 	if (state === "failed") return accountFailure(outcome) ? "background" : "failed";
 	return settled ? "background" : "up";

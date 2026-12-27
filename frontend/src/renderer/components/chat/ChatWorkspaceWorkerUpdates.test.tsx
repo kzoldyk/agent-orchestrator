@@ -685,19 +685,19 @@ describe("background turns in the orchestrator chat", () => {
 
 		expect(screen.getByText("How is the browser work going?")).toBeInTheDocument();
 		expect(screen.getByText("Menus are done and #5051 is merged.")).toBeInTheDocument();
+		expect(screen.getByText("Merged the rebased #5051 after CI went green.")).toBeInTheDocument();
 		expect(screen.queryByText("Noted.")).not.toBeInTheDocument();
 		const lines = screen.getAllByTestId("background-updates");
 		expect(lines).toHaveLength(2);
-		expect(lines[0]).toHaveTextContent(/^2 background updates · 1 done · /);
+		expect(lines[0]).toHaveTextContent(/^1 background update · 1 done · /);
 		expect(lines[1]).toHaveTextContent(/^1 background update · 1 done · /);
 
-		await userEvent.click(within(lines[0]!).getByRole("button", { name: /^2 background updates/ }));
+		await userEvent.click(within(lines[0]!).getByRole("button", { name: /^1 background update/ }));
 		const rows = within(lines[0]!).getAllByTestId("background-turn");
-		expect(rows).toHaveLength(2);
+		expect(rows).toHaveLength(1);
 		expect(rows[0]).toHaveTextContent("Menus");
 		expect(rows[0]).toHaveTextContent("done");
 		expect(rows[0]).not.toHaveTextContent("Noted.");
-		expect(rows[1]).toHaveTextContent("Merged the rebased #5051 after CI went green");
 
 		await userEvent.click(within(rows[0]!).getAllByRole("button")[0]!);
 		expect(within(rows[0]!).getByText("Menus render above the browser.")).toBeInTheDocument();
@@ -806,7 +806,8 @@ describe("background turns in the orchestrator chat", () => {
 			reply("t2", 4, "Noted."),
 		]);
 		expect(screen.queryByTestId("spawned-agent")).not.toBeInTheDocument();
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^2 background updates · 2 done · /);
+		expect(screen.getByText("Started Fix CI.")).toBeInTheDocument();
+		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^1 background update · 1 done · /);
 	});
 
 	// A worker that is killed, exits, never starts or is deleted sends no report, so nothing
@@ -828,8 +829,8 @@ describe("background turns in the orchestrator chat", () => {
 	] as const)("lets go of a worker that %s without reporting once a later turn starts", (_case, session) => {
 		renderOrchestrator([...spawnedInBackground, ...laterTurn], vi.fn(), fixCi(session));
 		expect(screen.queryByTestId("spawned-agent")).not.toBeInTheDocument();
-		// Its turn folds with the one after it.
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^2 background updates · /);
+		expect(screen.getByText("Started Fix CI.")).toBeInTheDocument();
+		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^1 background update · /);
 	});
 
 	it("puts the spawn of a worker that ended without reporting back into its turn's work", async () => {
@@ -1251,9 +1252,9 @@ describe("background turns in the orchestrator chat", () => {
 
 	it("ends a background line at the gap before a distant find result", async () => {
 		const turn = (minute: number, text = "Noted.") => [report(`t${minute}`, minute, `[done] [Menus](ao://sessions/proj/proj-285)\nStep ${minute}.`), reply(`t${minute}`, minute, text)];
-		const old = snapshot(turn(1, "Found the needle."));
+		const old = snapshot([report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nFound the needle."), reply("t1", 1, "Noted.")]);
 		const recent: ConversationSnapshot = { ...snapshot([...turn(5), ...turn(6)]), hasMoreBefore: true, oldestSequence: 50 };
-		const hit = { messageId: "t1-reply", revision: 0, sequence: 12, block: 0, start: 10, end: 16 };
+		const hit = { messageId: "t1-report", revision: 0, sequence: 10, block: 0, start: 67, end: 73 };
 		const get = vi.fn(async (path: string) => ({ data: path.endsWith("find-window")
 			? { ...old, controller: "ready", messages: old.items.filter((item) => item.kind === "message"), activities: old.items.filter((item) => item.kind === "activity") }
 			: { conversationId: recent.conversationId, transcriptRevision: "gap", occurrences: [hit], total: 1 }, response: new Response() }));
