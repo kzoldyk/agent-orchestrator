@@ -14,6 +14,10 @@ func TestProjectConfigValidate(t *testing.T) {
 		wantErr bool
 	}{
 		{"empty ok", ProjectConfig{}, false},
+		{"workflow role and preset", ProjectConfig{WorkflowRoles: []WorkflowRole{{ID: "custom:one", Name: "Research", Instructions: "Inspect code", Harness: HarnessCodex}}, WorkflowPresets: []WorkflowPreset{{ID: "preset:one", Name: "Ship", Steps: []WorkflowStep{{RoleID: "custom:one"}, {RoleID: "builtin:reviewer", Harness: HarnessClaudeCode}}}}}, false},
+		{"duplicate workflow role", ProjectConfig{WorkflowRoles: []WorkflowRole{{ID: "same", Name: "One", Instructions: "A"}, {ID: "same", Name: "Two", Instructions: "B"}}}, true},
+		{"unknown workflow role", ProjectConfig{WorkflowPresets: []WorkflowPreset{{ID: "preset:one", Name: "Bad", Steps: []WorkflowStep{{RoleID: "missing"}}}}}, true},
+		{"unknown workflow harness", ProjectConfig{WorkflowRoles: []WorkflowRole{{ID: "custom:one", Name: "One", Instructions: "Do it", Harness: "missing"}}}, true},
 		{"done reports log", ProjectConfig{DoneReports: DoneReportsLog}, false},
 		{"done reports wake", ProjectConfig{DoneReports: DoneReportsWake}, false},
 		{"unknown done reports mode", ProjectConfig{DoneReports: "sometimes"}, true},

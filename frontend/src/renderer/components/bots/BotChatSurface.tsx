@@ -30,6 +30,7 @@ import { BotMascot } from "./BotMascot";
 import { BotPanel } from "./BotPanel";
 import { BotSetup, BotSetupGreeting, BotSetupReady, BotSetupRecords, BotSetupStack } from "./BotSetup";
 import { type BotView, useOptionalBotOps } from "./bot-ops";
+import { WorkflowLaunchDialog } from "./WorkflowLaunchDialog";
 
 // The bot panel uses a session panel's rail, but keeps a width of its own.
 // Narrower than a session panel's 500px by default.
@@ -69,9 +70,10 @@ export function BotSettingUp({ bot }: { bot: Pick<BotView, "name" | "color"> }) 
  * One just made in the New orchestrator pop-up keeps its mascot over all of
  * that until its chat has something to read, or its start fails.
  */
-export function BotChatSurface({ bot, hostId, headerBadge, noHome, noHomeFailed, panelOpen, onPanelOpenChange }: {
+export function BotChatSurface({ bot, hostId, workflowProjectId, headerBadge, noHome, noHomeFailed, panelOpen, onPanelOpenChange }: {
 	bot: BotView;
 	hostId?: string;
+	workflowProjectId?: string;
 	/** Beside the name in the header, such as a remote host's label. */
 	headerBadge?: ReactNode;
 	/** What shows while the bot has no home session yet (it is starting). */
@@ -82,6 +84,7 @@ export function BotChatSurface({ bot, hostId, headerBadge, noHome, noHomeFailed,
 	onPanelOpenChange: (open: boolean) => void;
 }) {
 	const { t } = useTranslation();
+	const [workflowOpen, setWorkflowOpen] = useState(false);
 	const homeSessionId = bot.homeSessionId ?? "";
 	const homeQuery = useWorkspaceSession(homeSessionId, hostId, Boolean(homeSessionId));
 	const home = homeQuery.data;
@@ -260,6 +263,7 @@ export function BotChatSurface({ bot, hostId, headerBadge, noHome, noHomeFailed,
 				{inspector.enabled ? inspector.fullscreenArtifact : null}
 			</div>
 			<PageTopbarTrailingAction>
+				{workflowProjectId && homeSessionId && !setupActive ? <Button variant="secondary" size="sm" onClick={() => setWorkflowOpen(true)}>{t("workflow.open")}</Button> : null}
 				{inspector.enabled ? inspector.trigger : null}
 				{/* Hidden, with the composer, while the setup questions are open. */}
 				{setupActive ? null : (
@@ -279,6 +283,7 @@ export function BotChatSurface({ bot, hostId, headerBadge, noHome, noHomeFailed,
 					</Tooltip>
 				)}
 			</PageTopbarTrailingAction>
+			{workflowProjectId ? <WorkflowLaunchDialog open={workflowOpen} onOpenChange={setWorkflowOpen} projectId={workflowProjectId} hostId={hostId} sessionId={homeSessionId} /> : null}
 		</div>
 		</OpenSessionInPanel.Provider>
 		</MainViewVisibleContext.Provider>

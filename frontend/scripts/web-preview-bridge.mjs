@@ -479,6 +479,8 @@ export function sampleProjectResponse(id) {
 			repo: `demo/${id}`,
 			kind: "single_repo",
 			defaultBranch: "main",
+			config: {},
+			configRevision: "sample",
 			folderMissing: false,
 		},
 	};
