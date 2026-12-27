@@ -45,9 +45,6 @@ import {
 	type OpenDialogOptions,
 } from "electron";
 import {
-	setRendererSink,
-	startAutoUpdates,
-	ensureUpdatePrefs,
 	checkForUpdatesNow,
 	downloadUpdateNow,
 	quitAndInstallUpdate,
@@ -5707,17 +5704,7 @@ app.on("second-instance", (_event, argv) => {
 // A live updater additionally requires a signed + notarized build — see
 // frontend/docs/desktop-release.md.
 function initAutoUpdates(): void {
-	if (!app.isPackaged || process.env.AO_DISABLE_AUTO_UPDATES === "1") return;
-	const runFile = runFilePath();
-	if (!runFile) return;
-	const stateDir = path.dirname(runFile);
-	// Route update pushes at the shell WebContents, the same target daemon status
-	// uses. The shell is a BaseWindow + WebContentsView (#3750), which
-	// BrowserWindow.getAllWindows() does not return, so the updater cannot find
-	// the renderer on its own. Resolved lazily so a recreated window still gets
-	// pushes.
-	setRendererSink(() => getShellWebContents());
-	void ensureUpdatePrefs(stateDir).then(() => startAutoUpdates(stateDir));
+	return;
 }
 
 // Resolve the bundle path `ao start` will later `open` and stat as a usable app.
