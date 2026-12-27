@@ -100,6 +100,13 @@ stable DMG is `Orchestrator-darwin-<arch>.dmg`, and the conductor rejects the ol
 `translations/` or the docs `InstallDownloads` table is missing. It does not
 check the Grok setup skill, orchestrator.inc or other docs pages.
 
+## Custom local builds
+
+For a custom packaged desktop build, launch with `AO_DISABLE_AUTO_UPDATES=1` to
+skip automatic update checks, downloads, and update notices for that run. Leave
+the variable unset for signed release builds. The Updates settings switch only
+controls automatic downloads; it does not disable update discovery.
+
 ## Local lifecycle logs
 
 Two more local records sit in the same `logs/` directory (normally `~/.ao/logs`):
