@@ -1789,4 +1789,51 @@ describe("SessionQuickDetailsPanel todos checklist", () => {
 			expect(useUiStore.getState().globalToast?.tone).toBe("success");
 		});
 	});
+
+	it("renders inline markdown, clamps long rows, and keeps link clicks from toggling the checkbox", () => {
+		const session = makeSession();
+		const text = "Fix **auth** check in `src/auth.ts` with *tests* per [docs](https://example.com/auth)";
+		const doneText = "Shipped **bold** and `done.ts`";
+		const items = [
+			{ line: 1, text, done: false },
+			{ line: 2, text: doneText, done: true },
+		];
+
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		queryClient.setQueryData(sessionTodoQueryKey(session.id), { exists: true, path: "/repo/todo.md", items });
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<TooltipProvider>
+					<SessionQuickDetailsPanel
+						onOpenInspectorView={vi.fn()}
+						orchestrator={false}
+						session={session}
+						subagentsAvailable={false}
+					/>
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
+
+		const rows = screen.getAllByTestId("quick-details-todo-item");
+		expect(rows).toHaveLength(2);
+		expect(rows[0]!.querySelector("p")).toBeNull();
+		expect(rows[0]!.querySelector("strong")).toHaveTextContent("auth");
+		expect(rows[0]!.querySelector("code")).toHaveTextContent("src/auth.ts");
+		expect(rows[0]!.querySelector("em")).toHaveTextContent("tests");
+
+		const textContainer = rows[0]!.querySelector(`[title="${text}"]`);
+		expect(textContainer).toHaveClass("line-clamp-3");
+
+		const link = within(rows[0]!).getByRole("link", { name: "docs" });
+		expect(link).toHaveAttribute("href", "https://example.com/auth");
+		fireEvent.click(link);
+		expect(patchMock).not.toHaveBeenCalled();
+		expect(rows[0]).toHaveAttribute("data-done", "false");
+
+		const doneContainer = rows[1]!.querySelector(`[title="${doneText}"]`);
+		expect(doneContainer).toHaveClass("text-muted-foreground", "line-through");
+		expect(rows[1]!.querySelector("strong")).toHaveTextContent("bold");
+		expect(rows[1]!.querySelector("code")).toHaveTextContent("done.ts");
+	});
 });

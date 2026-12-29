@@ -6,6 +6,7 @@ import { branchTopic, limitBoardPullRequests } from "@aoagents/product-ui";
 import { useReducedMotion } from "motion/react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import Markdown, { type Components } from "react-markdown";
 import {
 	CalendarClock,
 	CheckWaves,
@@ -83,6 +84,7 @@ import { blockedSentence, prMergeMethod, usePRMerge, usePRMergeAccess, usePRStat
 import { SubagentIcon } from "./icons";
 import { subagentsToList, type SubagentEntry } from "./chat/subagent-team";
 import { AgentAvatar } from "./AgentAvatar";
+import { AppLink } from "./AppLink";
 import { MenuEntries, MenuKitContext, dropdownMenuKit, type MenuEntry } from "./menu-model";
 import { SessionContextMenuItems, useCopyToClipboard } from "./SessionContextMenuItems";
 import { QuickSessionControls } from "./SessionInspector";
@@ -959,6 +961,29 @@ function QuickOverflowToggle({
 	);
 }
 
+const TODO_MARKDOWN_ELEMENTS = ["a", "code", "em", "strong"];
+const TODO_MARKDOWN_COMPONENTS: Components = {
+	a: ({ href, children }) =>
+		href ? (
+			<AppLink
+				className="underline decoration-muted-foreground/60 underline-offset-2 hover:text-foreground"
+				href={href}
+				noHoverPreview
+				onClick={(event) => {
+					event.stopPropagation();
+				}}
+				rel="noopener noreferrer"
+				target="_blank"
+			>
+				{children}
+			</AppLink>
+		) : (
+			<>{children}</>
+		),
+	code: ({ children }) => <code className="font-mono text-xs">{children}</code>,
+	strong: ({ children }) => <strong className="font-medium">{children}</strong>,
+};
+
 /**
  * Collapsible todo.md checklist: incomplete items first, completed items at the
  * bottom, optimistic checkbox toggle with rollback and error toast on failure.
@@ -1084,11 +1109,18 @@ function QuickTodosSection({ session, hostId }: { session: WorkspaceSession; hos
 									/>
 									<span
 										className={cn(
-											"min-w-0 flex-1 break-words",
+											"line-clamp-3 min-w-0 flex-1 break-words",
 											item.done ? "text-muted-foreground line-through" : "text-foreground",
 										)}
+										title={item.text}
 									>
-										{item.text}
+										<Markdown
+											allowedElements={TODO_MARKDOWN_ELEMENTS}
+											components={TODO_MARKDOWN_COMPONENTS}
+											unwrapDisallowed
+										>
+											{item.text}
+										</Markdown>
 									</span>
 								</label>
 								{!item.done ? (
