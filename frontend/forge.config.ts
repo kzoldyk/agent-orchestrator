@@ -316,6 +316,12 @@ const config: ForgeConfig = {
 					if (!existsSync(cloudflared)) throw new Error(`packaged cloudflared missing from ${cloudflared}`);
 					const cloudflaredVersion = spawnSync(cloudflared, ["--version"], { encoding: "utf8", timeout: 10_000 });
 					if (cloudflaredVersion.status !== 0) throw new Error(`packaged cloudflared failed to run at ${cloudflared}: ${cloudflaredVersion.error?.message || cloudflaredVersion.stderr}`);
+					if (process.platform === "darwin" && !isSigningConfigured()) {
+						const appPath = path.join(outputPath, appBundle);
+						const sign = spawnSync("codesign", ["--force", "--deep", "--sign", "-", appPath], { encoding: "utf8" });
+						if (sign.error) throw sign.error;
+						if (sign.status !== 0) throw new Error(`ad-hoc codesign failed for ${appPath}: ${sign.stderr}`);
+					}
 				}
 			}
 		},
