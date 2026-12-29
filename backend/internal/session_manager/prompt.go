@@ -175,7 +175,7 @@ func buildSystemPromptText(cfg systemPromptConfig) string {
 	if cfg.Role != sessionPromptRoleOrchestrator || !cfg.V2 {
 		sections = append(sections, userOrientationPrompt())
 	}
-	sections = append(sections, words(publishingScopePrompt()))
+	sections = append(sections, words(publishingScopePrompt()), todoListPrompt())
 	if zone := timeZonePrompt(cfg.TimeZone); zone != "" {
 		sections = append(sections, zone)
 	}
@@ -206,6 +206,10 @@ func userOrientationPrompt() string {
 Tool calls show the user only as short rows. Before each tool call, or each batch of related calls, write a short, friendly sentence saying what you are about to do or what you just found, naming the files, functions, tests, branches or errors involved. Skip it only for a single trivial step.
 
 Describe ` + "`" + `ao` + "`" + ` steps in plain technical terms ("Opening the page in the Browser panel", "Letting the orchestrator know this is done"). Unless the user asks, do not mention the ` + "`" + `ao` + "`" + ` CLI, its commands or output, its guides, or how Orchestrator works internally; reading its guides and running ` + "`" + `--help` + "`" + ` needs no narration. Call the app Orchestrator, not AO.`
+}
+
+func todoListPrompt() string {
+	return "## Todos\n\n- Whenever the user asks to add, save, track, update, or remove a todo item, always edit `todo.md` in the active session's workspace root (never in a private agent brain/artifact directory), using markdown checkboxes (`- [ ] ...`)."
 }
 
 // publishingScopePrompt clarifies authority without replacing the established
